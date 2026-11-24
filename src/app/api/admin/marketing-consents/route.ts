@@ -159,6 +159,11 @@ export async function GET(req: Request) {
         consent_source: consent?.consent_source || '-',
         consented_at: consent?.consented_at || null,
         updated_at: consent?.updated_at || null,
+        survey_name: consent?.survey_name || null,
+        survey_responded_at: consent?.survey_responded_at || null,
+        survey_reference: consent?.survey_reference || null,
+        registered_by_admin: consent?.registered_by_admin || null,
+        admin_registered_at: consent?.admin_registered_at || null,
         created_at: p.created_at
       });
     }

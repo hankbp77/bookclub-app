@@ -129,7 +129,12 @@ export async function GET(req: Request) {
         consent_version: consent?.consent_version || '-',
         consent_source: consent?.consent_source || '-',
         consented_at: consent?.consented_at || '-',
-        updated_at: consent?.updated_at || '-'
+        updated_at: consent?.updated_at || '-',
+        survey_name: consent?.survey_name || '-',
+        survey_responded_at: consent?.survey_responded_at || '-',
+        survey_reference: consent?.survey_reference || '-',
+        registered_by_admin: consent?.registered_by_admin || '-',
+        admin_registered_at: consent?.admin_registered_at || '-'
       });
     }
 
@@ -168,7 +173,12 @@ export async function GET(req: Request) {
       '문자발송가능여부',
       '최종처리시각',
       '동의버전',
-      '신청경로'
+      '신청경로',
+      '외부설문명',
+      '설문응답일시',
+      '응답번호_증빙참조',
+      '등록관리자',
+      '관리자등록시각'
     ];
 
     const getStatusLabel = (s: string) => {
@@ -177,6 +187,17 @@ export async function GET(req: Request) {
         case 'rejected': return '거부';
         case 'withdrawn': return '철회';
         case 'unanswered': default: return '미응답';
+      }
+    };
+
+    const getSourceLabel = (src: string) => {
+      switch (src) {
+        case 'signup': return '회원가입';
+        case 'popup': return '안내팝업';
+        case 'consent_page': return '동의페이지';
+        case 'mypage': return '마이페이지';
+        case 'external_survey': return '외부 설문';
+        default: return src || '-';
       }
     };
 
@@ -193,7 +214,12 @@ export async function GET(req: Request) {
       m.isSmsEligible ? '발송가능' : '발송불가',
       m.consented_at !== '-' ? new Date(m.consented_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-',
       m.consent_version,
-      m.consent_source
+      getSourceLabel(m.consent_source),
+      m.survey_name,
+      m.survey_responded_at !== '-' ? new Date(m.survey_responded_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-',
+      m.survey_reference,
+      m.registered_by_admin,
+      m.admin_registered_at !== '-' ? new Date(m.admin_registered_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-'
     ]);
 
     const xlsxBuffer = buildXlsx({

@@ -208,7 +208,17 @@ export default function MyPageMarketingConsent() {
       {serverConsent?.consented_at && (
         <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '20px' }}>
           최종 설정 일시: {new Date(serverConsent.consented_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
-          {serverConsent.consent_source && ` (${serverConsent.consent_source === 'signup' ? '회원가입' : serverConsent.consent_source === 'mypage' ? '마이페이지' : '동의페이지'})`}
+          {serverConsent.consent_source && ` (${
+            serverConsent.consent_source === 'signup'
+              ? '회원가입'
+              : serverConsent.consent_source === 'mypage'
+              ? '마이페이지'
+              : serverConsent.consent_source === 'external_survey'
+              ? '외부 설문'
+              : serverConsent.consent_source === 'popup'
+              ? '안내팝업'
+              : '동의페이지'
+          })`}
         </div>
       )}
 
