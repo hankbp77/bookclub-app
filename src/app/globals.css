@@ -41,6 +41,8 @@ body {
       --border: #ede9e3;
       /* 디자인 시스템: $button-disable (gray-06) — 접근이 불가능한 버튼의 색상 */
       --button-disable: #B8BEC3;
+      /* 디자인 시스템: $text-disable — 버튼 없이 텍스트만 비활성으로 보여줄 때의 색상 */
+      --text-disable: #B8BEC3;
       --serif: 'Noto Serif KR', serif;
       --sans: 'Noto Sans KR', sans-serif;
     }
