@@ -402,7 +402,7 @@ function BooksContent() {
     ? `${closedInfo.nextCycleName || '다음 기수'}에서 새로운 도서로 다시 만나요.`
     : '';
   const closedBtnStyle: React.CSSProperties = isClosed
-    ? { background: 'var(--button-disable)', borderColor: 'var(--button-disable)', color: '#fff', cursor: 'not-allowed', boxShadow: 'none' }
+    ? { background: 'var(--button-disable)', borderColor: 'var(--button-disable)', color: '#fff', cursor: 'not-allowed', boxShadow: 'none', transform: 'none' }
     : {};
   const addBtnLabel = (id: string, defaultLabel: string) =>
     isClosed ? '신청 마감' : (selectedIds.has(id) ? '✓ 담겼어요' : defaultLabel);
@@ -491,6 +491,11 @@ function BooksContent() {
                 <p style={{ fontFamily: 'var(--serif)', fontSize: '0.95rem', fontWeight: 700, marginBottom: '12px' }}>구독 플랜에 포함</p>
                 <div className="plan-row"><span className="l">도서 선택</span><span className="r">최대 4권</span></div>
                 <div className="book-detail-mobile-action" style={{ bottom: selectedIds.size > 0 ? '100px' : '20px' }}>
+                  {isClosed && (
+                    <p style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5, marginBottom: '8px', padding: '6px 10px', background: 'rgba(255,255,255,0.95)', borderRadius: '10px' }}>
+                      {closedTitle}
+                    </p>
+                  )}
                   <button className={`dv-add-btn ${selectedIds.has(activeBook.id) ? 'added' : ''}`} onClick={() => toggleBook(activeBook.id)} disabled={isClosed} style={closedBtnStyle}>
                     {addBtnLabel(activeBook.id, '+ 내 목록에 담기')}
                   </button>
@@ -580,8 +585,8 @@ function BooksContent() {
         </div>
       )}
 
-      {/* Floating Status Bar */}
-      {subscriberLoading ? (
+      {/* Floating Status Bar — 마감 상태의 상세 페이지에서는 버튼 위 안내로 대신하므로 숨김 */}
+      {(isClosed && isDetailOpen) ? null : subscriberLoading ? (
         <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', zIndex: 100, width: 'min(680px, calc(100% - 32px))', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(0,0,0,0.08)', borderRadius: '20px', padding: '16px 20px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', textAlign: 'center' }}>
           <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text)' }}>구독 정보를 확인하는 중...</span>
         </div>
