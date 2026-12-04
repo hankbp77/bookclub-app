@@ -395,14 +395,14 @@ function BooksContent() {
   const recommendedBook = books.length > 0 ? books[0] : null;
   const otherBooks = books.slice(1);
 
-  // 마감 안내 문구 (비활성 버튼 색상은 추후 확정 예정 — 지금은 임시 회색)
+  // 마감 안내 문구 · 비활성 버튼은 디자인 시스템 $button-disable(--button-disable) 사용
   const isClosed = !!closedInfo;
   const closedTitle = closedInfo ? `${closedInfo.cycleName} 도서 신청이 마감되었어요` : '';
   const closedSub = closedInfo
     ? `${closedInfo.nextCycleName || '다음 기수'}에서 새로운 도서로 다시 만나요.`
     : '';
   const closedBtnStyle: React.CSSProperties = isClosed
-    ? { opacity: 0.5, cursor: 'not-allowed', filter: 'grayscale(1)' }
+    ? { background: 'var(--button-disable)', borderColor: 'var(--button-disable)', color: '#fff', cursor: 'not-allowed', boxShadow: 'none' }
     : {};
   const addBtnLabel = (id: string, defaultLabel: string) =>
     isClosed ? '신청 마감' : (selectedIds.has(id) ? '✓ 담겼어요' : defaultLabel);
