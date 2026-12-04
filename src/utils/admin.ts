@@ -13,7 +13,8 @@ export const ADMIN_EMAILS = [
   'ghkim@hankyung.com',
   'chaem@hankyung.com',
   'dreanian@hankyung.com',
-  'steelcloud@hankyung.com'
+  'steelcloud@hankyung.com',
+  'bonaa614@hankyung.com'
 ];
 
 export function isAdmin(email: string | undefined | null): boolean {
