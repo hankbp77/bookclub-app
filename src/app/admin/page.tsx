@@ -44,6 +44,8 @@ const ADMIN_MENU_GROUPS: { title: string; items: { key: string; label: string }[
   },
 ];
 
+const ADMIN_TAB_KEYS = ADMIN_MENU_GROUPS.flatMap((g) => g.items.map((i) => i.key));
+
 export default function AdminPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -87,7 +89,22 @@ export default function AdminPage() {
     };
   }, [router]);
 
-  const [activeTab, setActiveTab] = useState('shipping');
+  const [activeTab, setActiveTabState] = useState('shipping');
+
+  // 새로고침해도 보던 메뉴가 유지되도록 주소(?tab=...)에 현재 메뉴를 기록
+  useEffect(() => {
+    const tabFromUrl = new URLSearchParams(window.location.search).get('tab');
+    if (tabFromUrl && ADMIN_TAB_KEYS.includes(tabFromUrl)) {
+      setActiveTabState(tabFromUrl);
+    }
+  }, []);
+
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    window.history.replaceState(window.history.state, '', url.toString());
+  };
 
   if (loading) return <div style={{ padding: '100px', textAlign: 'center' }}>데이터를 불러오는 중...</div>;
 
