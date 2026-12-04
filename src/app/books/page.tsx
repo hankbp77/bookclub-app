@@ -26,7 +26,9 @@ function BooksContent() {
   const [isSelectionPeriod, setIsSelectionPeriod] = useState(false);
   const [isAfterEnd, setIsAfterEnd] = useState(false);
   const [hasSelectedBooks, setHasSelectedBooks] = useState(false);
-  
+  // 도서 신청이 마감된 기수 안내 (마감일이 지났거나 기수가 closed 인 경우)
+  const [closedInfo, setClosedInfo] = useState<{ cycleName: string; nextCycleName: string | null } | null>(null);
+
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -52,8 +54,11 @@ function BooksContent() {
     try {
       setSubscriberLoading(true);
       setSubscriberError(false);
+      setClosedInfo(null);
       let cycle = null;
       let targetOrder = null;
+      // 구독은 했지만 도서 신청이 이미 마감된 기수
+      let endedCycle: any = null;
 
       if (subOrderId) {
         if (!userId) {
@@ -90,6 +95,8 @@ function BooksContent() {
             
             if (!cycleError && cycleData && cycleData.status !== 'closed') {
               cycle = cycleData;
+            } else if (!cycleError && cycleData) {
+              endedCycle = cycleData;
             }
           }
         } else {
@@ -134,6 +141,11 @@ function BooksContent() {
             setIsSubscriber(true);
           } else {
             setIsSubscriber(false);
+            // 결제 완료한 기수가 있지만 모두 마감됨 → 가장 최근에 끝난 기수를 안내
+            const ended = cycleRows
+              .filter(c => c.book_order_end_date)
+              .sort((a, b) => new Date(b.book_order_end_date).getTime() - new Date(a.book_order_end_date).getTime());
+            if (ended.length > 0) endedCycle = ended[0];
           }
         } else {
           setIsSubscriber(false);
@@ -157,8 +169,6 @@ function BooksContent() {
         }
       }
 
-      setSubscriberLoading(false);
-
       if (!cycle) {
         const { data: cycles } = await supabase
           .from('cycles')
@@ -169,18 +179,40 @@ function BooksContent() {
         if (cycles && cycles.length > 0) cycle = cycles[0];
       }
 
+      // 도서 신청 마감 여부: 내 기수가 끝났거나, 보여줄 기수의 신청 마감일이 지났거나 closed 인 경우
+      const now = new Date();
+      const displayCycleEnded = !!cycle && (
+        cycle.status === 'closed' ||
+        (cycle.book_order_end_date && now > new Date(cycle.book_order_end_date))
+      );
+      const closedCycle = endedCycle || (displayCycleEnded ? cycle : null);
+      if (closedCycle) {
+        const { data: nextCycles } = await supabase
+          .from('cycles')
+          .select('name, label')
+          .eq('status', 'upcoming')
+          .order('subscription_start_date', { ascending: true })
+          .limit(1);
+        const next = nextCycles && nextCycles.length > 0 ? nextCycles[0] : null;
+        setClosedInfo({
+          cycleName: closedCycle.name || closedCycle.label || '이번 기수',
+          nextCycleName: next ? (next.name || next.label || null) : null,
+        });
+      }
+
+      setSubscriberLoading(false);
+
       if (!cycle) {
         setCycleLabel('준비된 기수가 없습니다.');
         setLoadingBooks(false);
         return;
       }
-      
+
       setActiveCycle(cycle);
       setCycleLabel(cycle.name || cycle.label || cycle.id);
 
-      const now = new Date();
       const orderEnd = new Date(cycle.book_order_end_date);
-      
+
       setIsAfterEnd(now > orderEnd);
       setIsSelectionPeriod(now <= orderEnd);
 
@@ -262,6 +294,7 @@ function BooksContent() {
     if (e) e.stopPropagation();
     
     if (subscriberLoading) return;
+    if (closedInfo) return;
     if (subscriberError) {
       alert('구독 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
       return;
@@ -362,6 +395,18 @@ function BooksContent() {
   const recommendedBook = books.length > 0 ? books[0] : null;
   const otherBooks = books.slice(1);
 
+  // 마감 안내 문구 (비활성 버튼 색상은 추후 확정 예정 — 지금은 임시 회색)
+  const isClosed = !!closedInfo;
+  const closedTitle = closedInfo ? `${closedInfo.cycleName} 도서 신청이 마감되었어요` : '';
+  const closedSub = closedInfo
+    ? `${closedInfo.nextCycleName || '다음 기수'}에서 새로운 도서로 다시 만나요.`
+    : '';
+  const closedBtnStyle: React.CSSProperties = isClosed
+    ? { opacity: 0.5, cursor: 'not-allowed', filter: 'grayscale(1)' }
+    : {};
+  const addBtnLabel = (id: string, defaultLabel: string) =>
+    isClosed ? '신청 마감' : (selectedIds.has(id) ? '✓ 담겼어요' : defaultLabel);
+
   const getBrightness = (hex: string) => {
     if (!hex) return 0;
     const cleanHex = hex.replace('#', '');
@@ -446,8 +491,8 @@ function BooksContent() {
                 <p style={{ fontFamily: 'var(--serif)', fontSize: '0.95rem', fontWeight: 700, marginBottom: '12px' }}>구독 플랜에 포함</p>
                 <div className="plan-row"><span className="l">도서 선택</span><span className="r">최대 4권</span></div>
                 <div className="book-detail-mobile-action" style={{ bottom: selectedIds.size > 0 ? '100px' : '20px' }}>
-                  <button className={`dv-add-btn ${selectedIds.has(activeBook.id) ? 'added' : ''}`} onClick={() => toggleBook(activeBook.id)}>
-                    {selectedIds.has(activeBook.id) ? '✓ 담겼어요' : '+ 내 목록에 담기'}
+                  <button className={`dv-add-btn ${selectedIds.has(activeBook.id) ? 'added' : ''}`} onClick={() => toggleBook(activeBook.id)} disabled={isClosed} style={closedBtnStyle}>
+                    {addBtnLabel(activeBook.id, '+ 내 목록에 담기')}
                   </button>
                 </div>
               </div>
@@ -458,8 +503,17 @@ function BooksContent() {
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '48px 5vw 80px' }}>
           <div style={{ textAlign: 'center', marginBottom: '56px' }}>
             <p style={{ fontSize: '0.78rem', fontWeight: 600, letterSpacing: '0.14em', color: 'var(--accent)', textTransform: 'uppercase', marginBottom: '12px' }}>BOOK CURATION</p>
-            <h1 style={{ fontFamily: 'var(--serif)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 700, lineHeight: 1.3, marginBottom: '16px' }}>이번 기수 도서를<br className="mobile-br" /> 골라보세요</h1>
-            <p style={{ fontSize: '0.95rem', color: 'var(--text-mid)', lineHeight: 1.7, marginBottom: '0' }}>총 4권의 도서를 자유롭게 선택하실 수 있습니다.</p>
+            {isClosed ? (
+              <>
+                <h1 style={{ fontFamily: 'var(--serif)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 700, lineHeight: 1.3, marginBottom: '16px' }}>{closedInfo!.cycleName} 도서 신청이<br className="mobile-br" /> 마감되었어요</h1>
+                <p style={{ fontSize: '0.95rem', color: 'var(--text-mid)', lineHeight: 1.7, marginBottom: '0' }}>{closedSub}</p>
+              </>
+            ) : (
+              <>
+                <h1 style={{ fontFamily: 'var(--serif)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 700, lineHeight: 1.3, marginBottom: '16px' }}>이번 기수 도서를<br className="mobile-br" /> 골라보세요</h1>
+                <p style={{ fontSize: '0.95rem', color: 'var(--text-mid)', lineHeight: 1.7, marginBottom: '0' }}>총 4권의 도서를 자유롭게 선택하실 수 있습니다.</p>
+              </>
+            )}
           </div>
 
           {loadingBooks ? (
@@ -493,9 +547,9 @@ function BooksContent() {
                     </div>
                     <div style={{ display: 'flex', gap: '12px' }}>
                       <button className="btn-primary" style={{ padding: '12px 28px', fontSize: '0.9rem', fontWeight: 600, boxShadow: '0 4px 15px rgba(252,102,64,0.4)' }} onClick={() => openDetail(recommendedBook.id)}>상세 보기</button>
-                      <button onClick={(e) => toggleBook(recommendedBook.id, e)}
-                        style={{ padding: '12px 28px', fontSize: '0.9rem', fontWeight: 600, border: '1.5px solid rgba(255,255,255,0.7)', color: selectedIds.has(recommendedBook.id) ? 'var(--text)' : '#fff', background: selectedIds.has(recommendedBook.id) ? '#fff' : 'transparent', borderRadius: '100px', cursor: 'pointer', transition: 'all 0.2s' }}
-                      >{selectedIds.has(recommendedBook.id) ? '✓ 담겼어요' : '+ 담기'}</button>
+                      <button onClick={(e) => toggleBook(recommendedBook.id, e)} disabled={isClosed}
+                        style={{ padding: '12px 28px', fontSize: '0.9rem', fontWeight: 600, border: '1.5px solid rgba(255,255,255,0.7)', color: selectedIds.has(recommendedBook.id) ? 'var(--text)' : '#fff', background: selectedIds.has(recommendedBook.id) ? '#fff' : 'transparent', borderRadius: '100px', cursor: 'pointer', transition: 'all 0.2s', ...closedBtnStyle }}
+                      >{addBtnLabel(recommendedBook.id, '+ 담기')}</button>
                     </div>
                   </div>
                 </div>
@@ -512,8 +566,8 @@ function BooksContent() {
                       <div className="book-cover" style={{ cursor: 'pointer' }} onClick={() => openDetail(book.id)}>
                         <img src={book.img} alt={book.title} />
                       </div>
-                      <button className={`book-select-btn ${selectedIds.has(book.id) ? 'added' : ''}`} onClick={(e) => toggleBook(book.id, e)}>
-                        {selectedIds.has(book.id) ? '✓ 담겼어요' : '+ 담기'}
+                      <button className={`book-select-btn ${selectedIds.has(book.id) ? 'added' : ''}`} onClick={(e) => toggleBook(book.id, e)} disabled={isClosed} style={closedBtnStyle}>
+                        {addBtnLabel(book.id, '+ 담기')}
                       </button>
                     </div>
                     <p className="book-title" style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)', minHeight: 'auto', marginTop: '12px', marginBottom: '2px' }}>{book.title}</p>
@@ -534,6 +588,11 @@ function BooksContent() {
       ) : subscriberError ? (
         <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', zIndex: 100, width: 'min(680px, calc(100% - 32px))', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(0,0,0,0.08)', borderRadius: '20px', padding: '16px 20px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', textAlign: 'center' }}>
           <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#ef4444' }}>구독 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</span>
+        </div>
+      ) : isClosed ? (
+        <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', zIndex: 100, width: 'min(680px, calc(100% - 32px))', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(0,0,0,0.08)', borderRadius: '20px', padding: '16px 20px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', textAlign: 'center' }}>
+          <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>{closedTitle}</span>
+          <span style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-muted)', marginTop: '4px' }}>{closedSub}</span>
         </div>
       ) : isComplimentary && !isSubscriber ? (
         <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', zIndex: 100, width: 'min(680px, calc(100% - 32px))', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(0,0,0,0.08)', borderRadius: '20px', padding: '16px 20px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', textAlign: 'center' }}>
