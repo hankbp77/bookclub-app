@@ -1,6 +1,6 @@
 "use client";
 import { getAuthErrorMessage } from "@/utils/authErrorMessage";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { useRouter } from 'next/navigation';
@@ -39,6 +39,14 @@ const [passwordResetSent, setPasswordResetSent] = useState(false);
   const [signupMarketingPrivacy, setSignupMarketingPrivacy] = useState(false);
   const [signupMarketingEmail, setSignupMarketingEmail] = useState(false);
   const [signupMarketingSms, setSignupMarketingSms] = useState(false);
+
+  // 로그인/가입 요청 처리 중 — 버튼 중복 클릭 방지 + 로딩 표시
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  // 회원가입 필수 정보가 모두 입력됐는지 (마케팅 동의는 선택이라 제외)
+  const isSignupFormComplete =
+    email.trim() !== '' && password !== '' && name.trim() !== '' && phone.trim() !== '' &&
+    zonecode !== '' && address !== '' && detailAddress.trim() !== '';
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -96,7 +104,21 @@ const [passwordResetSent, setPasswordResetSent] = useState(false);
     };
   }, []);
 
+  // 버튼을 여러 번 눌러도 요청은 한 번만 보내도록 감싸는 함수
   const handleAuth = async () => {
+    if (submittingRef.current) return;
+    if (!isLoginMode && !isSignupFormComplete) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await handleAuthRequest();
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAuthRequest = async () => {
     if (isLoginMode) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
@@ -427,7 +449,19 @@ const [passwordResetSent, setPasswordResetSent] = useState(false);
               </p>
             </div>
           )}
-          <button className="modal-btn" onClick={handleAuth}>{isLoginMode ? '로그인하기' : '가입하기'}</button>
+          <button
+            className="modal-btn"
+            onClick={handleAuth}
+            disabled={isSubmitting || (!isLoginMode && !isSignupFormComplete)}
+            aria-busy={isSubmitting}
+          >
+            {isSubmitting ? (
+              <span className="btn-loading">
+                <span className="btn-spinner" aria-hidden="true" />
+                {isLoginMode ? '로그인 중' : '가입 처리 중'}
+              </span>
+            ) : (isLoginMode ? '로그인하기' : '가입하기')}
+          </button>
           {isLoginMode && (
             <p style={{ textAlign: 'center', margin: '12px 0 0', fontSize: '0.82rem' }}>
               <span style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 500 }} onClick={() => { setIsResetMode(true); setResetEmail(email); }}>비밀번호를 잊으셨나요?</span>

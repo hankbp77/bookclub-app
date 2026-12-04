@@ -276,6 +276,19 @@ body {
       box-shadow: 0 4px 16px rgba(252,102,64,0.3);
     }
     .modal-btn:hover { background: var(--accent-dark); transform: translateY(-1px); }
+    /* 비활성(정보 미입력) · 처리 중 상태 — 디자인 시스템 $button-disable */
+    .modal-btn:disabled,
+    .modal-btn:disabled:hover {
+      background: var(--button-disable); box-shadow: none; transform: none; cursor: not-allowed;
+    }
+    .modal-btn[aria-busy="true"] { cursor: progress; }
+    .btn-loading { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-spinner {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.45); border-top-color: #fff;
+      animation: btn-spin 0.7s linear infinite;
+    }
+    @keyframes btn-spin { to { transform: rotate(360deg); } }
     .modal-divider { text-align: center; font-size: 0.75rem; color: var(--text-muted); margin: 16px 0; }
     .modal-link { color: var(--accent); font-size: 0.82rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
