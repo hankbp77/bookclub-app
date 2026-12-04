@@ -100,7 +100,7 @@ export default function AdminPage() {
 
         <div className="admin-layout">
         {/* SIDEBAR — 메뉴를 운영/회원/콘텐츠 묶음으로 세로 배치 */}
-        <nav className="admin-nav" aria-label="관리자 메뉴">
+        <aside className="admin-nav" aria-label="관리자 메뉴">
           {ADMIN_MENU_GROUPS.map((group) => (
             <div key={group.title} className="admin-nav-group">
               <p className="admin-nav-title">{group.title}</p>
@@ -117,7 +117,7 @@ export default function AdminPage() {
               ))}
             </div>
           ))}
-        </nav>
+        </aside>
 
         {/* CONTENT */}
         <div style={{ background: '#fff', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', minWidth: 0 }}>
