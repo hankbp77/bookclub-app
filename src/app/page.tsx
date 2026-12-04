@@ -37,7 +37,10 @@ export default function Home() {
   const [loadingBooks, setLoadingBooks] = useState(true);
   const [faqOpen, setFaqOpen] = useState<number | null>(null);
   const [membershipStatus, setMembershipStatus] = useState<'none' | 'closing' | 'closed' | 'loading'>('loading');
-  
+  // 지금 구독 신청(모집) 기간인 기수가 있는지 — null 은 확인 중
+  const [subscriptionOpen, setSubscriptionOpen] = useState<boolean | null>(null);
+  const [nextCycleName, setNextCycleName] = useState<string | null>(null);
+
   const [user, setUser] = useState<any>(null);
   const router = useRouter();
 
@@ -70,9 +73,34 @@ export default function Home() {
     fetchStatus();
   }, []);
 
+  // 모집 기간 확인: 구독 신청 기간 안에 있는 기수가 하나도 없으면 모집 마감으로 표시
+  useEffect(() => {
+    async function fetchOpenCycles() {
+      try {
+        const res = await fetch('/api/cycles/open', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setSubscriptionOpen(Array.isArray(data.cycles) && data.cycles.length > 0);
+        }
+      } catch (e) {
+        // 확인 실패 시에는 기존 동작(정원 기준)만 사용
+      }
+      const { data: nextCycles } = await supabase
+        .from('cycles')
+        .select('name, label')
+        .eq('status', 'upcoming')
+        .order('subscription_start_date', { ascending: true })
+        .limit(1);
+      if (nextCycles && nextCycles.length > 0) {
+        setNextCycleName(nextCycles[0].name || nextCycles[0].label || null);
+      }
+    }
+    fetchOpenCycles();
+  }, []);
+
   const handleSubscribeClick = async (e: React.MouseEvent) => {
     e.preventDefault();
-    if (membershipStatus === 'closed') return;
+    if (membershipStatus === 'closed' || subscriptionOpen === false) return;
     if (!user) {
       window.dispatchEvent(new CustomEvent('open-login'));
       return;
@@ -469,8 +497,11 @@ export default function Home() {
             )}
             
             {(() => {
-              const isMembershipClosed = membershipStatus === 'closed';
+              // 정원이 찼거나(기존) 모집 기간이 끝났으면 마감
+              const isMembershipClosed = membershipStatus === 'closed' || subscriptionOpen === false;
+              const closedCycleName = activeCycle?.name || activeCycle?.label || '이번 기수';
               return (
+                <>
                 <button
                   onClick={handleSubscribeClick}
                   className="plan-btn"
@@ -483,14 +514,21 @@ export default function Home() {
                     cursor: isMembershipClosed ? 'not-allowed' : 'pointer',
                     textDecoration: 'none',
                     textAlign: 'center',
-                    background: isMembershipClosed ? '#6B7280' : undefined,
+                    background: isMembershipClosed ? 'var(--button-disable)' : undefined,
                     boxShadow: isMembershipClosed ? 'none' : undefined,
-                    color: isMembershipClosed ? '#D1D5DB' : undefined,
+                    color: isMembershipClosed ? '#fff' : undefined,
                     transform: isMembershipClosed ? 'none' : undefined,
                   }}
                 >
                   {isMembershipClosed ? '모집 마감' : '구독 신청하기'}
                 </button>
+                {isMembershipClosed && (
+                  <p style={{ marginTop: '14px', fontSize: '0.85rem', lineHeight: 1.6, textAlign: 'center', color: 'rgba(255,255,255,0.75)' }}>
+                    {closedCycleName} 모집이 마감되었어요.<br />
+                    {nextCycleName || '다음 기수'}에서 만나요.
+                  </p>
+                )}
+                </>
               );
             })()}
 
